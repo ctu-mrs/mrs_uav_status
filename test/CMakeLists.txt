@@ -1,6 +1,7 @@
 find_package(ament_cmake_gtest REQUIRED)
 
 add_subdirectory(uav_status_core)
+add_subdirectory(errorgraph_data)
 
 add_test(
   NAME check_tui_ros_free
