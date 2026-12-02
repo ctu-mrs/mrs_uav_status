@@ -78,6 +78,7 @@ params=(
 remaps=(
   # Incoming diagnostics topics
   "$node_name/general_robot_info_in"       "diagnostics_manager/general_robot_info"
+  "$node_name/errorgraph_in"               "diagnostics_manager/errorgraph"
   "$node_name/state_estimation_info_in"    "diagnostics_manager/state_estimation_info"
   "$node_name/control_info_in"             "diagnostics_manager/control_info"
   "$node_name/collision_avoidance_info_in" "diagnostics_manager/collision_avoidance_info"

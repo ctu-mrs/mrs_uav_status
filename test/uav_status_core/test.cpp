@@ -1097,6 +1097,87 @@ TEST(UavStatusCore, PersistentDisplayStringSurvivesExpiry) {
 
 /* flight state colour //{ */
 
+/* TEST(UavStatusCore, SnapshotCarriesErrorgraph) //{ */
+
+TEST(UavStatusCore, SnapshotCarriesErrorgraph) {
+  SinkLog       log;
+  UavStatusCore sm(makeSink(log), defaultParams());
+
+  ErrorgraphData graph;
+  graph.roots.push_back(ErrorRootData{.kind = ErrorRootData::Kind::error, .source = "a.main", .errors = {"x"}, .expected_publisher = "", .waiting = {}});
+  sm.onErrorgraph(graph);
+
+  Freshness freshness;
+  freshness.errorgraph = true;
+  sm.setFreshness(freshness);
+
+  const RenderSnapshot snap = sm.snapshot(1.0);
+
+  ASSERT_EQ(snap.errorgraph.roots.size(), 1u);
+  EXPECT_EQ(snap.errorgraph.roots[0].source, "a.main");
+  EXPECT_EQ(snap.errorgraph.roots[0].errors, (std::vector<std::string>{"x"}));
+  EXPECT_TRUE(snap.freshness.errorgraph);
+}
+
+//}
+
+/* TEST(ErrorsView, FromGraph) //{ */
+
+TEST(ErrorsView, FromGraph) {
+  ErrorgraphData graph;
+  graph.roots.push_back(
+      ErrorRootData{.kind = ErrorRootData::Kind::error, .source = "a.main", .errors = {"x", "waiting for b.main"}, .expected_publisher = "", .waiting = {}});
+  graph.roots.push_back(ErrorRootData{
+      .kind = ErrorRootData::Kind::missing_topic, .source = "/t", .errors = {}, .expected_publisher = "p.main", .waiting = {"a.main", "b.main", "c.main"}});
+  graph.roots.push_back(ErrorRootData{.kind = ErrorRootData::Kind::not_responding, .source = "d.main", .errors = {}, .expected_publisher = "", .waiting = {}});
+
+  const auto view = utils::errorsView(graph);
+
+  // as DiagnosticsManager: the nodes waiting for a missing topic first (at most 2), the topics after the errors
+  EXPECT_EQ(view.entries,
+            (std::vector<std::string>{"a.main: x", "a.main: waiting for b.main", "a.main, b.main +1 more: waiting for /t (expected from p.main)"}));
+  // shortened like the not responding sources of the strings
+  EXPECT_EQ(view.not_responding, (std::vector<std::string>{"d"}));
+}
+
+//}
+
+/* TEST(ErrorsView, FromGraphUnknownPublisher) //{ */
+
+TEST(ErrorsView, FromGraphUnknownPublisher) {
+  ErrorgraphData graph;
+  graph.roots.push_back(
+      ErrorRootData{.kind = ErrorRootData::Kind::missing_topic, .source = "/t", .errors = {}, .expected_publisher = "", .waiting = {"a.main"}});
+
+  EXPECT_EQ(utils::errorsView(graph).entries, (std::vector<std::string>{"a.main: waiting for /t"}));
+}
+
+//}
+
+/* TEST(ErrorsView, FromGraphTopicsAfterErrorsAndOnce) //{ */
+
+TEST(ErrorsView, FromGraphTopicsAfterErrorsAndOnce) {
+  ErrorgraphData graph;
+  graph.roots.push_back(
+      ErrorRootData{.kind = ErrorRootData::Kind::missing_topic, .source = "/t", .errors = {}, .expected_publisher = "p.main", .waiting = {"a.main"}});
+  graph.roots.push_back(ErrorRootData{.kind = ErrorRootData::Kind::error, .source = "b.main", .errors = {"x", "x"}, .expected_publisher = "", .waiting = {}});
+
+  EXPECT_EQ(utils::errorsView(graph).entries, (std::vector<std::string>{"b.main: x", "a.main: waiting for /t (expected from p.main)"}));
+}
+
+//}
+
+/* TEST(ErrorsView, FromStrings) //{ */
+
+TEST(ErrorsView, FromStrings) {
+  const auto view = utils::errorsView(std::vector<std::string>{"x.main: not responding", "y.main: e"});
+
+  EXPECT_EQ(view.entries, (std::vector<std::string>{"y.main: e"}));
+  EXPECT_EQ(view.not_responding, (std::vector<std::string>{"x"}));
+}
+
+//}
+
 TEST(Helpers, FlightStateHighlightsOnlyUnhealthyStates) {
   // DiagnosticsManager's UavInfo.flight_state: normal ground and flight states are not highlighted
   for (const std::string state : {"DISARMED", "ARMED", "OFFBOARD", "TAKEOFF", "HOVER", "GOTO", "TRAJECTORY", "LAND", "FLIP", "MIDAIR", "RC_MODE"}) {
