@@ -303,7 +303,6 @@ void PaneBox::renderProblemsPane(WINDOW *win) {
   int row = drawPaneChrome(win);
 
   const std::vector<std::string> &problems                = snapshot_->general_robot_info.missing_for_automatic_takeoff;
-  const std::vector<std::string> &raw_errors              = snapshot_->general_robot_info.errors;
   const bool                      have_general_robot_info = snapshot_->freshness.general_robot_info;
 
   // Empty vectors are indistinguishable from "genuinely zero problems" without this check.
@@ -337,9 +336,11 @@ void PaneBox::renderProblemsPane(WINDOW *win) {
   // off !is_flying alone, matching the header's own render condition below.
   const int errors_max_row = !is_flying ? MAX_PROBLEM_ROWS - 2 : MAX_PROBLEM_ROWS;
 
-  const utils::SplitErrors        split              = utils::splitNotResponding(raw_errors);
-  const std::vector<std::string> &errors             = split.specific;
-  const std::size_t               num_not_responding = split.not_responding.size();
+  // the error roots of DiagnosticsManager's errorgraph; its GeneralRobotInfo.errors strings if the graph is not received
+  const utils::ErrorsView view =
+      snapshot_->freshness.errorgraph ? utils::errorsView(snapshot_->errorgraph) : utils::errorsView(snapshot_->general_robot_info.errors);
+  const std::vector<std::string> &errors             = view.entries;
+  const std::size_t               num_not_responding = view.not_responding.size();
   const bool                      has_not_responding = num_not_responding > 0;
 
   std::string errors_header = "Errors: " + std::to_string(errors.size());
@@ -347,7 +348,7 @@ void PaneBox::renderProblemsPane(WINDOW *win) {
     errors_header += " (+" + std::to_string(num_not_responding) + " not responding)";
   }
 
-  const auto errors_color = raw_errors.empty() ? ColorPair::Green : ColorPair::Red;
+  const auto errors_color = errors.empty() && !has_not_responding ? ColorPair::Green : ColorPair::Red;
   wattron(win, COLOR_PAIR(static_cast<int>(errors_color)));
   printLimitedString(win, row++, 1, errors_header, TEXT_WIDTH);
   wattroff(win, COLOR_PAIR(static_cast<int>(errors_color)));
@@ -357,7 +358,7 @@ void PaneBox::renderProblemsPane(WINDOW *win) {
   if (has_not_responding) {
     not_responding_entry = "Not responding (" + std::to_string(num_not_responding) + "): ";
     for (std::size_t i = 0; i < num_not_responding; ++i) {
-      not_responding_entry += (i > 0 ? ", " : "") + split.not_responding[i];
+      not_responding_entry += (i > 0 ? ", " : "") + view.not_responding[i];
     }
   }
   const int not_responding_rows = has_not_responding ? static_cast<int>(cappedEntryLines(not_responding_entry).size()) : 0;

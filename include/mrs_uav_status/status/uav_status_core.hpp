@@ -69,6 +69,7 @@ public:
   void onUavInfo(const UavInfoData &data);
   void onSystemHealthInfo(const SystemHealthInfoData &data);
   void onUavState(const StateData &data);
+  void onErrorgraph(const ErrorgraphData &data);
 
   // Parses an optional "-id <key>" / "-p" (persistent) preamble, then dedupes-or-appends the
   // remaining text into string_info_vec_ (shown in the GNSS & Strings pane). Called from a ROS
@@ -160,6 +161,7 @@ private:
   UavInfoData                last_uav_info_;
   SystemHealthInfoData       last_system_health_info_;
   StateData                  last_uav_state_;
+  ErrorgraphData             last_errorgraph_;
 
   // Custom strings published via std_msgs/String, guarded by mutex_status_msg_. Deduped by the id
   // parsed from "-id <key>"; entries older than 10 s are pruned unless marked persistent ("-p").
