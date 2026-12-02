@@ -1,5 +1,6 @@
 /* includes //{ */
 
+#include <mrs_uav_status/errorgraph_data.hpp>
 #include <mrs_uav_status/uav_status.hpp>
 #include <mrs_uav_status/utils/helpers.hpp>
 
@@ -251,6 +252,7 @@ void UavStatus::initialize() {
 
   sh_general_robot_info_ =
       mrs_lib::SubscriberHandler<mrs_msgs::msg::GeneralRobotInfo>(shopts, "~/general_robot_info_in", &UavStatus::callbackGeneralRobotInfo, this);
+  sh_errorgraph_ = mrs_lib::SubscriberHandler<mrs_msgs::msg::Errorgraph>(shopts, "~/errorgraph_in", &UavStatus::callbackErrorgraph, this);
   sh_state_estimation_info_ =
       mrs_lib::SubscriberHandler<mrs_msgs::msg::StateEstimationInfo>(shopts, "~/state_estimation_info_in", &UavStatus::callbackStateEstimationInfo, this);
   sh_control_info_             = mrs_lib::SubscriberHandler<mrs_msgs::msg::ControlInfo>(shopts, "~/control_info_in", &UavStatus::callbackControlInfo, this);
@@ -400,6 +402,7 @@ void UavStatus::timerRender() {
       .state_estimation_info    = is_fresh(sh_state_estimation_info_),
       .control_info             = is_fresh(sh_control_info_),
       .uav_state                = is_fresh(sh_uav_state_),
+      .errorgraph               = is_fresh(sh_errorgraph_),
   };
 
   core_->setFreshness(freshness);
@@ -440,6 +443,13 @@ void UavStatus::callbackGeneralRobotInfo(const mrs_msgs::msg::GeneralRobotInfo::
     return;
   }
   core_->onGeneralRobotInfo(toData(*msg));
+}
+
+void UavStatus::callbackErrorgraph(const mrs_msgs::msg::Errorgraph::ConstSharedPtr msg) {
+  if (!is_initialized_) {
+    return;
+  }
+  core_->onErrorgraph(errorgraphToData(*msg));
 }
 
 void UavStatus::callbackStateEstimationInfo(const mrs_msgs::msg::StateEstimationInfo::ConstSharedPtr msg) {
