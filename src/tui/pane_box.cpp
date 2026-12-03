@@ -139,21 +139,23 @@ void PaneBox::renderGnssStringsPane(WINDOW *win) {
   uint8_t gnss_fix_type      = 0;
   uint8_t gnss_num_sats      = 0;
   double  gnss_pos_acc       = 100.0;
-  double  gnss_status_rate   = 0.0;
   bool    gnss_status_msg_ok = false;
+  bool    gnss_px4_fix       = false;
 
   const bool have_system_health_info = snapshot_->freshness.system_health_info;
   if (const auto *gnss = utils::findSensor(snapshot_->system_health_info.available_sensors, status::SENSOR_TYPE_GNSS); gnss) {
-    const std::string fix_type_raw = utils::lookupDetail(gnss->details, "fix_type");
+    // From the GNSS status topic ("nan" when stale or missing), available even before the first fix.
+    const std::string fix_type_raw = utils::lookupDetail(gnss->details, "fix_type", "nan");
     gnss_status_msg_ok             = (fix_type_raw != "nan");
     gnss_fix_type                  = static_cast<uint8_t>(utils::parseLongOr(fix_type_raw, 0));
     gnss_num_sats                  = static_cast<uint8_t>(utils::parseLongOr(utils::lookupDetail(gnss->details, "num_satellites"), 0));
     gnss_pos_acc                   = utils::parseDoubleOr(utils::lookupDetail(gnss->details, "position_accuracy"), 100.0);
-    gnss_status_rate               = gnss->rate;
+    // The rate is of the main GNSS topic, which PX4 publishes only once it fuses the GNSS.
+    gnss_px4_fix = gnss->rate > 0.0;
   }
 
-  // gnss_status_rate/gnss_status_msg_ok are cached and never reset, so gate on freshness too.
-  const bool gnss_available = have_system_health_info && gnss_status_rate > 0.0 && gnss_status_msg_ok;
+  // The sensor list is cached, so gate on freshness too.
+  const bool gnss_available = have_system_health_info && gnss_status_msg_ok;
 
   std::string fix_label;
   bool        bad_fix = true;
@@ -198,6 +200,10 @@ void PaneBox::renderGnssStringsPane(WINDOW *win) {
       fix_label = "UNKNOWN";
       break;
     }
+    if (!bad_fix && !gnss_px4_fix) {
+      fix_label += " - NO PX4 FIX";
+      bad_fix = true;
+    }
   } else {
     fix_label = "NO DATA";
   }
@@ -209,14 +215,19 @@ void PaneBox::renderGnssStringsPane(WINDOW *win) {
 
   if (gnss_available) {
     std::string gnss_acc_string;
-    if (gnss_pos_acc >= 100.0) {
+    // PX4 sends 0 when unknown (e.g. GPS lost).
+    if (gnss_pos_acc <= 0.0 || gnss_pos_acc >= 100.0) {
       gnss_acc_string = "N/A";
     } else {
       std::stringstream stream;
       stream << std::fixed << std::setprecision(2) << gnss_pos_acc;
       gnss_acc_string = stream.str();
     }
+    if (bad_fix) {
+      wattron(win, COLOR_PAIR(static_cast<int>(ColorPair::Red)));
+    }
     printLimitedString(win, row++, 1, "Num sats: " + std::to_string(gnss_num_sats) + " Acc: " + gnss_acc_string + " m", TEXT_WIDTH);
+    wattroff(win, COLOR_PAIR(static_cast<int>(ColorPair::Red)));
   }
 
   // Eviction already happened in UavStatusCore::pruneStrings() (top of every tick());
