@@ -78,6 +78,11 @@ void UavStatusCore::onUavState(const StateData &data) {
   last_uav_state_ = data;
 }
 
+void UavStatusCore::onErrorgraph(const ErrorgraphData &data) {
+  std::scoped_lock lock(mutex_status_msg_);
+  last_errorgraph_ = data;
+}
+
 //}
 
 /* isFlyingNormally() //{ */
@@ -173,6 +178,7 @@ RenderSnapshot UavStatusCore::snapshot(double now_seconds) const {
   out.uav_info                 = last_uav_info_;
   out.system_health_info       = last_system_health_info_;
   out.uav_state                = last_uav_state_;
+  out.errorgraph               = last_errorgraph_;
   out.border_status            = BorderStatus{
                  .avoiding_collision = last_collision_avoidance_info_.avoiding_collision,
                  .bumper_active      = last_collision_avoidance_info_.bumper_active,

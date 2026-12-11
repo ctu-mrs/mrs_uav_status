@@ -82,6 +82,30 @@ struct GeneralRobotInfoData
   BatteryStateData         battery_state;
 };
 
+// One error root of mrs_msgs::msg::Errorgraph (the elements with error_root set), as DiagnosticsManager renders it into
+// GeneralRobotInfo.errors.
+struct ErrorRootData
+{
+  enum class Kind
+  {
+    error,          // a node with errors
+    not_responding, // a node that stopped reporting
+    missing_topic,  // a topic nodes wait for
+  };
+
+  Kind                     kind = Kind::error;
+  std::string              source;             // "<node>.<component>"; missing_topic: the topic name
+  std::vector<std::string> errors;             // error: the descriptions and "waiting for <node>.<component>"
+  std::string              expected_publisher; // missing_topic: "<node>.<component>", empty if unknown
+  std::vector<std::string> waiting;            // missing_topic: the nodes waiting for it that still report
+};
+
+// The error roots of mrs_msgs::msg::Errorgraph, in the message's order.
+struct ErrorgraphData
+{
+  std::vector<ErrorRootData> roots;
+};
+
 // Mirrors mrs_msgs::msg::SystemHealthInfo. Fully used at this level; nested types are trimmed
 // (see OnboardComputerInfoData, SensorStatusData).
 struct SystemHealthInfoData
@@ -183,6 +207,7 @@ struct Freshness
   bool state_estimation_info    = false;
   bool control_info             = false;
   bool uav_state                = false;
+  bool errorgraph               = false;
 };
 
 // One render tick's complete view of the world, deep-copied out of UavStatusCore under its mutex
@@ -200,6 +225,7 @@ struct RenderSnapshot
   UavInfoData                uav_info;
   SystemHealthInfoData       system_health_info;
   StateData                  uav_state;
+  ErrorgraphData             errorgraph;
 
   // Live display_string entries (already pruned), in insertion order.
   std::vector<std::string> display_strings;

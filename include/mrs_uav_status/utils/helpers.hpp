@@ -2,11 +2,14 @@
 
 /* includes //{ */
 
+#include <algorithm>
 #include <cstdint>
 #include <exception>
 #include <initializer_list>
 #include <string>
 #include <vector>
+
+#include <mrs_uav_status/status/data_types.hpp>
 
 //}
 
@@ -125,6 +128,16 @@ inline bool isOnGround(const std::string &flight_state) {
 
 /* splitNotResponding() //{ */
 
+// "<node>.main" -> "<node>", as the not responding sources are shown
+inline std::string shortSource(std::string source) {
+  const std::string main_suffix = ".main";
+  if (source != main_suffix && source.ends_with(main_suffix)) {
+    source.resize(source.size() - main_suffix.size());
+  }
+  return source;
+}
+
+
 struct SplitErrors
 {
   std::vector<std::string> specific;
@@ -133,22 +146,87 @@ struct SplitErrors
 
 // Matches the "<node>.<component>: not responding" format from DiagnosticsManager's find_error_roots() loop.
 inline SplitErrors splitNotResponding(const std::vector<std::string> &errors) {
-  const std::string suffix      = ": not responding";
-  const std::string main_suffix = ".main";
+  const std::string suffix = ": not responding";
 
   SplitErrors out;
   for (const auto &e : errors) {
     if (e != suffix && e.ends_with(suffix)) {
-      std::string source = e.substr(0, e.size() - suffix.size());
-      if (source != main_suffix && source.ends_with(main_suffix)) {
-        source.resize(source.size() - main_suffix.size());
-      }
-      out.not_responding.push_back(source);
+      out.not_responding.push_back(shortSource(e.substr(0, e.size() - suffix.size())));
     } else {
       out.specific.push_back(e);
     }
   }
   return out;
+}
+
+//}
+
+/* errorsView() //{ */
+
+// What the errors pane lists: one entry per error or missing topic, and the nodes that stopped responding.
+struct ErrorsView
+{
+  std::vector<std::string> entries;
+  std::vector<std::string> not_responding;
+};
+
+// From the error roots of the errorgraph, the same lines as DiagnosticsManager's GeneralRobotInfo.errors, each once: "<source>: <error>"
+// per error, then "<node>, ...: waiting for <topic> (expected from <publisher>)" per missing topic (at most 2 nodes, then "+N more";
+// without the bracket if the publisher is unknown).
+inline ErrorsView errorsView(const status::ErrorgraphData &graph) {
+  // as DiagnosticsManager, which keeps the topic in the part of the line the pane shows
+  constexpr std::size_t max_listed_nodes = 2;
+
+  ErrorsView view;
+
+  const auto add_entry = [&view](const std::string &entry) {
+    if (std::find(view.entries.begin(), view.entries.end(), entry) == view.entries.end()) {
+      view.entries.push_back(entry);
+    }
+  };
+
+  // the missing topics go after the errors, as in DiagnosticsManager
+  std::vector<std::string> topic_entries;
+
+  for (const auto &root : graph.roots) {
+    switch (root.kind) {
+    case status::ErrorRootData::Kind::error:
+      for (const auto &error : root.errors) {
+        add_entry(root.source + ": " + error);
+      }
+      break;
+    case status::ErrorRootData::Kind::not_responding:
+      view.not_responding.push_back(shortSource(root.source));
+      break;
+    case status::ErrorRootData::Kind::missing_topic: {
+      std::string entry;
+      for (std::size_t i = 0; i < root.waiting.size() && i < max_listed_nodes; ++i) {
+        entry += (i > 0 ? ", " : "") + root.waiting[i];
+      }
+      if (root.waiting.size() > max_listed_nodes) {
+        entry += " +" + std::to_string(root.waiting.size() - max_listed_nodes) + " more";
+      }
+      entry += ": waiting for " + root.source;
+      if (!root.expected_publisher.empty()) {
+        entry += " (expected from " + root.expected_publisher + ")";
+      }
+      topic_entries.push_back(entry);
+      break;
+    }
+    }
+  }
+
+  for (const auto &entry : topic_entries) {
+    add_entry(entry);
+  }
+
+  return view;
+}
+
+// From GeneralRobotInfo.errors, when no errorgraph is received.
+inline ErrorsView errorsView(const std::vector<std::string> &error_strings) {
+  const SplitErrors split = splitNotResponding(error_strings);
+  return {.entries = split.specific, .not_responding = split.not_responding};
 }
 
 //}
