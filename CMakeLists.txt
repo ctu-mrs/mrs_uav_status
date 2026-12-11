@@ -31,17 +31,6 @@ find_package(nav_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
 
-# From CMake docs: https://cmake.org/cmake/help/v4.2/module/FindCurses.html
-if(Curses_FOUND AND NOT TARGET Curses::Curses)
-  add_library(Curses::Curses INTERFACE IMPORTED)
-  set_target_properties(
-    Curses::Curses
-    PROPERTIES
-      INTERFACE_LINK_LIBRARIES "${CURSES_LIBRARIES}"
-      INTERFACE_INCLUDE_DIRECTORIES "${CURSES_INCLUDE_DIRS}"
-  )
-endif()
-
 ## --------------------------------------------------------------
 ## |                           Compile                          |
 ## --------------------------------------------------------------
@@ -82,13 +71,15 @@ target_link_libraries(MrsUavStatus_Status
     rclcpp::rclcpp
     rclcpp_components::component
     mrs_lib::mrs_lib
-    Curses::Curses
+    ${CURSES_LIBRARIES}
     ${std_msgs_TARGETS}
     ${mrs_msgs_TARGETS}
     ${nav_msgs_TARGETS}
     ${geometry_msgs_TARGETS}
     ${tf2_geometry_msgs_TARGETS}
 )
+
+target_include_directories(MrsUavStatus_Status PRIVATE ${CURSES_INCLUDE_DIRS})
 
 target_compile_definitions(MrsUavStatus_Status PRIVATE USE_ROS_TIMER=${USE_ROS_TIMER})
 
