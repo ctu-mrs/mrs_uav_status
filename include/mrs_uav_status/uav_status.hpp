@@ -10,6 +10,7 @@
 
 #include <mrs_msgs/msg/collision_avoidance_info.hpp>
 #include <mrs_msgs/msg/control_info.hpp>
+#include <mrs_msgs/msg/errorgraph.hpp>
 #include <mrs_msgs/msg/general_robot_info.hpp>
 #include <mrs_msgs/msg/state.hpp>
 #include <mrs_msgs/msg/state_estimation_info.hpp>
@@ -66,6 +67,7 @@ private:
   rclcpp::CallbackGroup::SharedPtr cbkgrp_sc_;
 
   mrs_lib::SubscriberHandler<mrs_msgs::msg::GeneralRobotInfo>       sh_general_robot_info_;
+  mrs_lib::SubscriberHandler<mrs_msgs::msg::Errorgraph>             sh_errorgraph_;
   mrs_lib::SubscriberHandler<mrs_msgs::msg::StateEstimationInfo>    sh_state_estimation_info_;
   mrs_lib::SubscriberHandler<mrs_msgs::msg::ControlInfo>            sh_control_info_;
   mrs_lib::SubscriberHandler<mrs_msgs::msg::CollisionAvoidanceInfo> sh_collision_avoidance_info_;
@@ -97,6 +99,7 @@ private:
   void timerRender();
   // Forwards the message to the matching status::UavStatusCore::on*() setter.
   void callbackGeneralRobotInfo(const mrs_msgs::msg::GeneralRobotInfo::ConstSharedPtr msg);
+  void callbackErrorgraph(const mrs_msgs::msg::Errorgraph::ConstSharedPtr msg);
   void callbackStateEstimationInfo(const mrs_msgs::msg::StateEstimationInfo::ConstSharedPtr msg);
   void callbackControlInfo(const mrs_msgs::msg::ControlInfo::ConstSharedPtr msg);
   void callbackCollisionAvoidanceInfo(const mrs_msgs::msg::CollisionAvoidanceInfo::ConstSharedPtr msg);
