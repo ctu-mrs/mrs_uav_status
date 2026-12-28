@@ -10,8 +10,10 @@ target_sources(MrsUavStatus_NcursesExample
 target_link_libraries(MrsUavStatus_NcursesExample
   PRIVATE
     mrs_lib::mrs_lib
-    Curses::Curses
+    ${CURSES_LIBRARIES}
 )
+
+target_include_directories(MrsUavStatus_NcursesExample PRIVATE ${CURSES_INCLUDE_DIRS})
 
 target_compile_definitions(MrsUavStatus_NcursesExample PRIVATE USE_ROS_TIMER=${USE_ROS_TIMER})
 
